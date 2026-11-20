@@ -1,0 +1,155 @@
+/*!
+ * fotorama-min 1.0.0 | MIT | https://github.com/sugrarin/fotorama-min
+ * Based on Fotorama by Artem Polikarpov, https://github.com/artpolikarpov/fotorama
+ */
+
+.fotorama {
+  --fotorama-gap: 0.75em;
+  --fotorama-background: transparent;
+  --fotorama-dot-size: 0.35em;
+  --fotorama-focus: currentColor;
+
+  position: relative;
+}
+
+/* Until the script runs, show only the first image. */
+.fotorama:not(.fotorama--ready) > :not(:first-child) {
+  display: none;
+}
+
+.fotorama:focus-visible {
+  outline: 2px solid var(--fotorama-focus);
+  outline-offset: 4px;
+}
+
+.fotorama__stage {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  background: var(--fotorama-background);
+  /* Vertical page scroll and pinch stay with the browser; horizontal moves are ours. */
+  touch-action: pan-y pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fotorama__stage--prev {
+  cursor: w-resize;
+}
+
+.fotorama__stage--next {
+  cursor: e-resize;
+}
+
+.fotorama__frame {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+
+.fotorama__frame--active,
+.fotorama__frame--leaving,
+.fotorama__frame--peek {
+  visibility: visible;
+}
+
+.fotorama__frame--active {
+  z-index: 2;
+}
+
+.fotorama__frame--leaving,
+.fotorama__frame--peek {
+  z-index: 1;
+}
+
+/* Dissolve: the old frame fades out on top of the new one. */
+.fotorama--dissolve .fotorama__frame--leaving {
+  z-index: 3;
+}
+
+.fotorama__img {
+  display: block;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  object-fit: contain;
+}
+
+.fotorama__footer {
+  display: flex;
+  align-items: baseline;
+  gap: 1em;
+  margin-top: var(--fotorama-gap);
+}
+
+.fotorama__footer[hidden] {
+  display: none;
+}
+
+.fotorama__caption {
+  min-width: 0;
+}
+
+.fotorama__progress,
+.fotorama__dots {
+  flex: none;
+  margin-left: auto;
+}
+
+.fotorama__progress {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.fotorama__dots {
+  display: flex;
+  align-self: center;
+}
+
+.fotorama__dot {
+  display: block;
+  margin: 0;
+  padding: 0.3em;
+  border: 0;
+  background: none;
+  /* Buttons ignore the page font by default; dots are sized in em, so they must inherit it. */
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.fotorama__dot::before {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  width: var(--fotorama-dot-size);
+  height: var(--fotorama-dot-size);
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+
+.fotorama__dot[aria-current]::before {
+  background: currentColor;
+}
+
+span.fotorama__dot {
+  cursor: inherit;
+}
+
+.fotorama__dot:focus-visible {
+  outline: 2px solid var(--fotorama-focus);
+  outline-offset: -2px;
+  border-radius: 50%;
+}
+
+.fotorama__live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
