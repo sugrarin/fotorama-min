@@ -536,7 +536,21 @@
       );
 
       if (this.options.hover) this.#bindHover(signal);
-      else stage.addEventListener('pointerdown', (e) => this.#onPointerDown(e), { signal });
+      else this.#bindSwipe(signal);
+    }
+
+    #bindSwipe(signal) {
+      const stage = this.#stage;
+      stage.addEventListener('pointerdown', (e) => this.#onPointerDown(e), { signal });
+      // `touch-action: pan-y` alone is not enough: Safari starts a page scroll on a slightly
+      // diagonal swipe and cancels the pointer. Holding touchmove keeps a horizontal swipe ours.
+      stage.addEventListener(
+        'touchmove',
+        (e) => {
+          if (e.cancelable && e.touches.length === 1 && this.#decide(e.touches[0])) e.preventDefault();
+        },
+        { passive: false, signal }
+      );
     }
 
     // Mouse hover and a finger sliding across the stage both pick the frame under the pointer.
@@ -578,29 +592,34 @@
     }
 
     #onGestureMove(event) {
+      if (!this.#decide(event)) return;
       const gesture = this.#gesture;
-      const dx = event.clientX - gesture.x;
-      const dy = event.clientY - gesture.y;
+      gesture.dx = event.clientX - gesture.x;
+      if (this.#mode === 'slide') gesture.offset = this.#drag(gesture.dx);
+    }
 
-      if (!gesture.decided) {
-        if (Math.hypot(dx, dy) < (gesture.type === 'mouse' ? 4 : 8)) return;
-        gesture.decided = true;
-        // A vertical move belongs to the page scroll.
-        if (gesture.type !== 'mouse' && Math.abs(dy) > Math.abs(dx)) {
-          this.#endGesture(event, true);
-          return;
-        }
-        if (!this.options.swipe || this.size < 2) return;
-        gesture.dragging = true;
-        this.#finish();
-        try {
-          this.#stage.setPointerCapture(gesture.id);
-        } catch {}
+    // Called from both pointermove and touchmove, whichever comes first; returns whether we drag.
+    #decide(point) {
+      const gesture = this.#gesture;
+      if (!gesture) return false;
+      if (gesture.decided) return gesture.dragging;
+
+      const dx = point.clientX - gesture.x;
+      const dy = point.clientY - gesture.y;
+      if (Math.hypot(dx, dy) < (gesture.type === 'mouse' ? 4 : 8)) return false;
+      gesture.decided = true;
+      // A vertical move belongs to the page scroll.
+      if (gesture.type !== 'mouse' && Math.abs(dy) > Math.abs(dx)) {
+        this.#endGesture(point, true);
+        return false;
       }
-
-      if (!gesture.dragging) return;
-      gesture.dx = dx;
-      if (this.#mode === 'slide') gesture.offset = this.#drag(dx);
+      if (!this.options.swipe || this.size < 2) return false;
+      gesture.dragging = true;
+      this.#finish();
+      try {
+        this.#stage.setPointerCapture(gesture.id);
+      } catch {}
+      return true;
     }
 
     #endGesture(event, aborted) {
