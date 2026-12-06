@@ -87,6 +87,12 @@
     },
 
     // Hover mode: the stage is cut into equal vertical strips, one per frame.
+    // Which way a touch goes, once it has moved past the slop; the first answer sticks.
+    axis(dx, dy, slop) {
+      if (Math.hypot(dx, dy) < slop) return null;
+      return Math.abs(dy) > Math.abs(dx) ? 'y' : 'x';
+    },
+
     hoverIndex(offsetX, width, size) {
       return Math.max(0, Math.min(size - 1, Math.floor((offsetX / width) * size)));
     },
@@ -554,9 +560,10 @@
     }
 
     // Mouse hover and a finger sliding across the stage both pick the frame under the pointer.
-    // A vertical finger move is left to the page thanks to `touch-action: pan-y`.
+    // A finger that starts vertically scrolls the page; one that starts horizontally keeps scrubbing.
     #bindHover(signal) {
       const stage = this.#stage;
+      let touch = null;
       const pick = (e) => {
         if (!e.isPrimary || this.size < 2) return;
         this.#preloadAll();
@@ -565,7 +572,25 @@
         if (index !== this.activeIndex) this.show(index, { user: true, quiet: true });
       };
       stage.addEventListener('pointermove', pick, { signal });
-      stage.addEventListener('pointerdown', (e) => e.pointerType !== 'mouse' && pick(e), { signal });
+      stage.addEventListener(
+        'pointerdown',
+        (e) => {
+          if (e.pointerType === 'mouse') return;
+          touch = e.isPrimary ? { x: e.clientX, y: e.clientY, axis: null } : null;
+          pick(e);
+        },
+        { signal }
+      );
+      stage.addEventListener(
+        'touchmove',
+        (e) => {
+          if (!touch || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          touch.axis ||= utils.axis(t.clientX - touch.x, t.clientY - touch.y, 8);
+          if (touch.axis === 'x' && e.cancelable) e.preventDefault();
+        },
+        { passive: false, signal }
+      );
       stage.addEventListener('pointerenter', () => this.#preloadAll(), { signal });
     }
 
@@ -606,10 +631,11 @@
 
       const dx = point.clientX - gesture.x;
       const dy = point.clientY - gesture.y;
-      if (Math.hypot(dx, dy) < (gesture.type === 'mouse' ? 4 : 8)) return false;
+      const axis = utils.axis(dx, dy, gesture.type === 'mouse' ? 4 : 8);
+      if (!axis) return false;
       gesture.decided = true;
       // A vertical move belongs to the page scroll.
-      if (gesture.type !== 'mouse' && Math.abs(dy) > Math.abs(dx)) {
+      if (gesture.type !== 'mouse' && axis === 'y') {
         this.#endGesture(point, true);
         return false;
       }
